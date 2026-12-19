@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mini Arcade</title>
+<meta name="theme-color" content="#0b0a09">
+<meta name="description" content="Play a short game on Mini Arcade.">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="manifest" href="manifest.webmanifest">
+<script src="theme.js?v=6"></script>
+<link rel="stylesheet" href="styles.css?v=6">
+</head>
+<body>
+<header class="site-head">
+  <div class="wrap head-in">
+    <a class="brand" href="index.html" aria-label="Mini Arcade home"><span class="brand-mark" aria-hidden="true">M</span><span>Mini Arcade</span></a>
+    <div class="head-actions">
+      <button id="sound-toggle" class="icon-btn" type="button" aria-label="Turn sound off" aria-pressed="false"></button>
+      <button id="theme-toggle" class="icon-btn" type="button" aria-label="Switch theme"></button>
+    </div>
+  </div>
+</header>
+
+<main class="wrap app-main">
+  <nav class="crumbs" aria-label="Breadcrumb">
+    <a class="crumb" href="index.html">
+      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
+      All games
+    </a>
+  </nav>
+
+  <div class="app-head" id="app-head">
+    <span class="glyph" id="g-glyph" aria-hidden="true">··</span>
+    <div class="app-title">
+      <p class="app-cat" id="g-cat"></p>
+      <h1 id="gtitle">Loading…</h1>
+      <p id="gdesc"></p>
+    </div>
+    <div class="app-actions">
+      <span class="best-badge" id="g-best" hidden></span>
+      <button class="btn" id="restart" type="button">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.6-5.9M4 4v5h5"/></svg>
+        Restart
+      </button>
+    </div>
+  </div>
+
+  <section class="stage-card" id="stage" aria-label="Game area">
+    <div id="game-root"></div>
+  </section>
+
+  <div class="app-foot">
+    <span id="g-hint"></span>
+    <span>Press <kbd>R</kbd> to restart</span>
+  </div>
+</main>
+
+<script src="ui.js?v=6"></script>
+<script src="games/manifest.js?v=6"></script>
+<script>
+(function () {
+  'use strict';
+  var id = new URLSearchParams(location.search).get('g');
+  var list = window.GAME_MANIFEST || [];
+  var catNames = {};
+  (window.GAME_CATS || []).forEach(function (c) { catNames[c.id] = c.name; });
+  var meta = null;
+  list.forEach(function (g) { if (g.id === id) meta = g; });
+
+  var root = document.getElementById('game-root');
+  var titleEl = document.getElementById('gtitle');
+  var descEl = document.getElementById('gdesc');
+  var catEl = document.getElementById('g-cat');
+  var hintEl = document.getElementById('g-hint');
+  var bestEl = document.getElementById('g-best');
+  var restart = document.getElementById('restart');
+  var head = document.getElementById('app-head');
+  var stage = document.getElementById('stage');
+
+  function showError(text) {
+    root.innerHTML = '';
+    var p = document.createElement('p');
+    p.className = 'msg bad';
+    p.style.padding = '32px 0';
+    p.textContent = text;
+    root.appendChild(p);
+  }
+
+  if (!meta) {
+    titleEl.textContent = 'Game not found';
+    descEl.textContent = 'This game is not in the arcade list.';
+    hintEl.textContent = 'Pick another game from the hub.';
+    restart.hidden = true;
+    showError('Go back to all games and choose one.');
+    return;
+  }
+
+  document.title = meta.title + ' — Mini Arcade';
+  titleEl.textContent = meta.title;
+  descEl.textContent = meta.desc;
+  head.classList.add('cat-' + meta.cat);
+  stage.classList.add('cat-' + meta.cat);
+  catEl.textContent = catNames[meta.cat] || meta.cat;
+  document.getElementById('g-glyph').textContent = meta.glyph;
+  hintEl.textContent = (catNames[meta.cat] || meta.cat) + ' · Best scores save on this device';
+
+  function paintBest() {
+    var b = 0;
+    try { b = Number(localStorage.getItem('arcade-best-' + id)) || 0; } catch (e) {}
+    bestEl.hidden = !b;
+    if (b) bestEl.textContent = 'Best ' + b;
+  }
+  paintBest();
+  setInterval(paintBest, 800);
+
+  // Track plays and recent games (same localStorage keys as before).
+  try {
+    var plays = JSON.parse(localStorage.getItem('arcade-plays') || '{}');
+    plays[id] = (plays[id] || 0) + 1;
+    localStorage.setItem('arcade-plays', JSON.stringify(plays));
+    var rec = JSON.parse(localStorage.getItem('arcade-recent') || '[]');
+    rec = rec.filter(function (x) { return x !== id; });
+    rec.unshift(id);
+    localStorage.setItem('arcade-recent', JSON.stringify(rec.slice(0, 8)));
+  } catch (e) {}
+
+  function start() {
+    if (!window.GAMES || !window.GAMES[id]) return;
+    if (window.GAMESH) window.GAMESH.clear();
+    root.innerHTML = '';
+    try {
+      window.GAMES[id].play(root);
+      if (window.ArcadeSound) window.ArcadeSound.setMuted(window.ArcadeSound.muted());
+    } catch (err) {
+      showError('Something went wrong while starting this game.');
+      if (window.console) console.error(err);
+    }
+  }
+
+  function loadScript(src, next) {
+    var s = document.createElement('script');
+    s.src = src;
+    s.onload = next;
+    s.onerror = function () { showError('This game file could not load.'); };
+    document.body.appendChild(s);
+  }
+
+  restart.addEventListener('click', start);
+  document.addEventListener('keydown', function (e) {
+    if (e.key !== 'r' && e.key !== 'R') return;
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    var tag = (e.target && e.target.tagName) || '';
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+    start();
+  });
+
+  loadScript('games/_shell.js?v=6', function () {
+    loadScript('games/' + encodeURIComponent(id) + '.js?v=6', function () {
+      if (window.GAMES && window.GAMES[id]) start();
+      else showError('This game file is missing.');
+    });
+  });
+})();
+</script>
+</body>
+</html>
