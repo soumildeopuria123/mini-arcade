@@ -1,0 +1,240 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mini Arcade — 34 short games</title>
+<meta name="theme-color" content="#0b0a09">
+<meta name="description" content="34 short games for a quick break. No installs, no ads, no sign-up.">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="manifest" href="manifest.webmanifest">
+<script src="theme.js?v=6"></script>
+<link rel="stylesheet" href="styles.css?v=6">
+</head>
+<body>
+<header class="site-head">
+  <div class="wrap head-in">
+    <a class="brand" href="index.html" aria-label="Mini Arcade home"><span class="brand-mark" aria-hidden="true">M</span><span>Mini Arcade</span></a>
+    <div class="head-actions">
+      <button id="sound-toggle" class="icon-btn" type="button" aria-label="Turn sound off" aria-pressed="false"></button>
+      <button id="theme-toggle" class="icon-btn" type="button" aria-label="Switch theme"></button>
+    </div>
+  </div>
+</header>
+
+<main class="wrap hub-main">
+  <section class="hero">
+    <div class="hero-copy">
+      <p class="eyebrow"><span class="spark" aria-hidden="true"></span>Free browser arcade · works offline</p>
+      <h1>Mini<br><em>Arcade.</em></h1>
+      <p class="lead">34 sharp, short games for a quick break. No installs, no ads, no sign-up.</p>
+      <div class="controls">
+        <label class="search" for="q">
+          <span class="sr-only">Search games</span>
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6"/><path d="M20 20l-4.2-4.2"/></svg>
+          <input id="q" type="search" placeholder="Search games…" autocomplete="off" spellcheck="false">
+          <kbd>/</kbd>
+        </label>
+        <button id="random" class="btn" type="button">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h3.5c2 0 3.5 1 4.5 2.8M3 17h3.5c2 0 3.5-1 4.5-2.8M14 7h7M18 4l3 3-3 3M14 17h7M18 14l3 3-3 3"/></svg>
+          Surprise me
+        </button>
+      </div>
+      <div class="hstats" aria-label="Arcade facts">
+        <div class="hstat"><b>34</b><span>Games</span></div>
+        <div class="hstat"><b>6</b><span>Categories</span></div>
+        <div class="hstat"><b>0</b><span>Installs</span></div>
+      </div>
+    </div>
+
+    <aside class="spotlight" id="spotlight" aria-label="Featured game">
+      <div class="spot-top">
+        <span class="spot-label" id="spot-label">Featured game</span>
+        <button class="spot-shuffle" id="spot-shuffle" type="button" aria-label="Show another game" title="Show another game">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h3.5c2 0 3.5 1 4.5 2.8M3 17h3.5c2 0 3.5-1 4.5-2.8M14 7h7M18 4l3 3-3 3M14 17h7M18 14l3 3-3 3"/></svg>
+        </button>
+      </div>
+      <span class="glyph" id="spot-glyph" aria-hidden="true">··</span>
+      <h2 id="spot-title">Loading…</h2>
+      <p id="spot-desc"></p>
+      <div class="spot-foot">
+        <span class="spot-meta" id="spot-meta"></span>
+        <a class="btn primary" id="spot-play" href="app.html">Play now
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+        </a>
+      </div>
+    </aside>
+  </section>
+
+  <div class="chipbar" id="chips" role="group" aria-label="Filter games by category"></div>
+
+  <section id="recent-sec" hidden aria-labelledby="recent-h">
+    <div class="section-head"><h2 id="recent-h">Recently played</h2></div>
+    <div class="recent-row" id="recent"></div>
+  </section>
+
+  <section aria-labelledby="all-h">
+    <div class="section-head">
+      <h2 id="all-h">All games</h2>
+      <span class="count" id="count" aria-live="polite">34 games</span>
+    </div>
+    <div class="games-grid" id="grid"></div>
+    <div class="empty" id="empty" hidden>
+      <p>No games match “<span id="empty-q"></span>”.</p>
+      <button class="btn sm" id="clear" type="button">Clear search</button>
+    </div>
+  </section>
+
+  <footer class="site-foot">
+    <span>Mini Arcade · 34 games · works offline</span>
+    <span>Press <kbd>/</kbd> to search</span>
+  </footer>
+</main>
+
+<script src="ui.js?v=6"></script>
+<script src="games/manifest.js?v=6"></script>
+<script>
+(function () {
+  'use strict';
+  var M = window.GAME_MANIFEST || [];
+  var CATS = window.GAME_CATS || [];
+  var catNames = {};
+  CATS.forEach(function (c) { catNames[c.id] = c.name; });
+
+  var grid = document.getElementById('grid');
+  var q = document.getElementById('q');
+  var chipsEl = document.getElementById('chips');
+  var empty = document.getElementById('empty');
+  var emptyQ = document.getElementById('empty-q');
+  var count = document.getElementById('count');
+  var state = { cat: 'all', query: '' };
+  var ARROW = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17L17 7M8 7h9v9"/></svg>';
+
+  function readJSON(key, fallback) {
+    try { var v = JSON.parse(localStorage.getItem(key) || 'null'); return v == null ? fallback : v; } catch (e) { return fallback; }
+  }
+  function best(id) { try { return Number(localStorage.getItem('arcade-best-' + id)) || 0; } catch (e) { return 0; } }
+  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function pad2(n) { return (n < 10 ? '0' : '') + n; }
+
+  // Category filter chips with counts.
+  var counts = { all: M.length };
+  CATS.forEach(function (c) { counts[c.id] = 0; });
+  M.forEach(function (g) { counts[g.cat] = (counts[g.cat] || 0) + 1; });
+  var chipList = [{ id: 'all', name: 'All' }].concat(CATS);
+  chipList.forEach(function (c) {
+    var b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'chip';
+    b.dataset.cat = c.id;
+    b.setAttribute('aria-pressed', c.id === 'all' ? 'true' : 'false');
+    b.innerHTML = esc(c.name) + ' <span class="n">' + counts[c.id] + '</span>';
+    b.addEventListener('click', function () {
+      state.cat = c.id;
+      Array.prototype.forEach.call(chipsEl.children, function (x) { x.setAttribute('aria-pressed', x === b ? 'true' : 'false'); });
+      apply();
+    });
+    chipsEl.appendChild(b);
+  });
+
+  // Game cards.
+  var cards = M.map(function (g, i) {
+    var a = document.createElement('a');
+    a.className = 'game-card cat-' + g.cat;
+    a.href = 'app.html?g=' + encodeURIComponent(g.id);
+    a.style.setProperty('--d', Math.min(i, 11) * 28 + 'ms');
+    var b = best(g.id);
+    a.innerHTML =
+      '<div class="top"><span class="glyph" aria-hidden="true">' + esc(g.glyph) + '</span>' +
+      '<div class="top-meta"><span class="card-no" aria-hidden="true">' + pad2(i + 1) + '</span>' +
+      (b ? '<span class="best-badge">Best ' + esc(b) + '</span>' : '') + '</div></div>' +
+      '<h3>' + esc(g.title) + '</h3>' +
+      '<p>' + esc(g.desc) + '</p>' +
+      '<div class="card-foot"><span class="card-cat"><span class="dot"></span>' + esc(catNames[g.cat] || g.cat) + '</span><span class="card-go" aria-hidden="true">' + ARROW + '</span></div>';
+    grid.appendChild(a);
+    return { el: a, g: g };
+  });
+
+  function apply() {
+    var shown = 0;
+    cards.forEach(function (c) {
+      var okCat = state.cat === 'all' || c.g.cat === state.cat;
+      var hay = (c.g.title + ' ' + c.g.desc + ' ' + (catNames[c.g.cat] || '') + ' ' + c.g.id).toLowerCase();
+      var okQ = !state.query || hay.indexOf(state.query) !== -1;
+      var show = okCat && okQ;
+      c.el.hidden = !show;
+      if (show) shown++;
+    });
+    count.textContent = shown + (shown === 1 ? ' game' : ' games');
+    empty.hidden = shown !== 0;
+    grid.hidden = shown === 0;
+    emptyQ.textContent = q.value.trim();
+  }
+
+  q.addEventListener('input', function () { state.query = q.value.trim().toLowerCase(); apply(); });
+  q.addEventListener('keydown', function (e) { if (e.key === 'Escape') { q.value = ''; state.query = ''; apply(); } });
+  document.addEventListener('keydown', function (e) {
+    var tag = (e.target && e.target.tagName) || '';
+    if (e.key === '/' && tag !== 'INPUT' && tag !== 'TEXTAREA' && tag !== 'SELECT') { e.preventDefault(); q.focus(); q.select(); }
+  });
+  document.getElementById('clear').addEventListener('click', function () { q.value = ''; state.query = ''; apply(); q.focus(); });
+
+  document.getElementById('random').addEventListener('click', function () {
+    var visible = cards.filter(function (c) { return !c.el.hidden; });
+    if (!visible.length) return;
+    var pick = visible[Math.floor(Math.random() * visible.length)];
+    location.href = pick.el.getAttribute('href');
+  });
+
+  // Recently played.
+  var recentIds = readJSON('arcade-recent', []);
+  var recentSec = document.getElementById('recent-sec');
+  var recentEl = document.getElementById('recent');
+  var byId = {};
+  M.forEach(function (g) { byId[g.id] = g; });
+  recentIds.forEach(function (id) {
+    var g = byId[id];
+    if (!g) return;
+    var a = document.createElement('a');
+    a.className = 'recent-item cat-' + g.cat;
+    a.href = 'app.html?g=' + encodeURIComponent(g.id);
+    a.innerHTML = '<span class="glyph" aria-hidden="true">' + esc(g.glyph) + '</span><span>' + esc(g.title) + '</span>';
+    recentEl.appendChild(a);
+  });
+  if (recentEl.children.length) recentSec.hidden = false;
+
+  // Spotlight panel.
+  var spot = document.getElementById('spotlight');
+  var spotCur = '';
+  var PLAY_ARROW = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>';
+  function paintSpot(id, label) {
+    var g = byId[id];
+    if (!g) return;
+    spotCur = g.id;
+    spot.className = 'spotlight cat-' + g.cat;
+    document.getElementById('spot-label').textContent = label;
+    document.getElementById('spot-glyph').textContent = g.glyph;
+    document.getElementById('spot-title').textContent = g.title;
+    document.getElementById('spot-desc').textContent = g.desc;
+    var b = best(g.id);
+    document.getElementById('spot-meta').textContent = (catNames[g.cat] || g.cat) + (b ? ' · Best ' + b : ' · Fresh pick');
+    var play = document.getElementById('spot-play');
+    play.href = 'app.html?g=' + encodeURIComponent(g.id);
+    play.innerHTML = (label === 'Continue playing' ? 'Play again' : 'Play now') + ' ' + PLAY_ARROW;
+  }
+  function randomSpotId() {
+    if (!M.length) return '';
+    var pick = M[Math.floor(Math.random() * M.length)].id;
+    for (var tries = 0; M.length > 1 && pick === spotCur && tries < 10; tries++) pick = M[Math.floor(Math.random() * M.length)].id;
+    return pick;
+  }
+  var firstRecent = recentIds.filter(function (id) { return byId[id]; })[0];
+  if (firstRecent) paintSpot(firstRecent, 'Continue playing');
+  else paintSpot(randomSpotId(), 'Featured game');
+  document.getElementById('spot-shuffle').addEventListener('click', function () {
+    paintSpot(randomSpotId(), 'Featured game');
+  });
+})();
+</script>
+</body>
+</html>
